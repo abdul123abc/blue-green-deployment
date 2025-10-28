@@ -1,0 +1,38 @@
+events {
+    worker_connections 1024;
+}
+
+http {
+    upstream app_backend {
+        # Primary upstream (active pool)
+        server app_blue:3000 max_fails=2 fail_timeout=5s;
+        
+        # Backup upstream (inactive pool)  
+        server app_green:3000 backup;
+    }
+
+    server {
+        listen 80;
+        
+        location / {
+            proxy_pass http://app_backend;
+            proxy_connect_timeout 2s;
+            proxy_read_timeout 5s;
+            proxy_send_timeout 5s;
+            proxy_next_upstream error timeout http_500 http_502 http_503 http_504;
+            proxy_next_upstream_timeout 0s;
+            proxy_next_upstream_tries 1;
+            proxy_pass_header X-App-Pool;
+            proxy_pass_header X-Release-Id;
+            proxy_hide_header X-Powered-By;
+            add_header X-Upstream-Status $upstream_status;
+            add_header X-Upstream-Addr $upstream_addr;
+        }
+
+        location /nginx-health {
+            access_log off;
+            return 200 "healthy\n";
+            add_header Content-Type text/plain;
+        }
+    }
+}

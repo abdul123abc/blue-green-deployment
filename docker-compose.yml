@@ -1,0 +1,50 @@
+services:
+  nginx:
+    image: nginx:1.24-alpine
+    ports:
+      - "8080:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - app_blue
+      - app_green
+    networks:
+      - app-network
+
+  app_blue:
+    image: ${BLUE_IMAGE:-yimikaade/wonderful:devops-stage-two}
+    ports:
+      - "8081:3000"
+    environment:
+      - RELEASE_ID=${RELEASE_ID_BLUE:-blue-release-001}
+      - APP_POOL=blue
+      - PORT=3000
+    networks:
+      - app-network
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O- http://localhost:3000/healthz || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+
+  app_green:
+    image: ${GREEN_IMAGE:-yimikaade/wonderful:devops-stage-two}
+    ports:
+      - "8082:3000"
+    environment:
+      - RELEASE_ID=${RELEASE_ID_GREEN:-green-release-001}
+      - APP_POOL=green
+      - PORT=3000
+    networks:
+      - app-network
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O- http://localhost:3000/healthz || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+
+networks:
+  app-network:
+    driver: bridge
